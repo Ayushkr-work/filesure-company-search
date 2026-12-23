@@ -29,6 +29,10 @@
 
 * { box-sizing: border-box; }
 
+/* The hidden attribute must always win over component display rules
+   (e.g. .load-more is display:block, but stays hidden until needed). */
+[hidden] { display: none !important; }
+
 html { scroll-behavior: smooth; }
 
 body {
