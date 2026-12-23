@@ -8,12 +8,12 @@ personal details about other people and can't be shared"), so, as
 FileSure's submission form allows, the project chat was exported as a file
 and placed in this repository instead.
 
-The transcript contains the project-related user/assistant conversation
-in chronological order (23 Dec 2026, IST), from the first project brief
-through building, testing, publishing, the compare and live-suggestions
-improvements, and video preparation. A few unrelated personal scheduling
-reminders from the same chat were removed; all project messages are
-unchanged.
+The transcript contains the key project conversation in chronological
+order (23 Dec 2026, IST): the initial brief and build, the review and
+problem-fix round, the feature-improvement request (compare near-twins +
+live suggestions), and the final completion message. Other messages from
+the same chat were removed at the candidate's request; the messages
+included are unchanged.
 
 - Live website: https://ayushkr-work.github.io/filesure-company-search/
 - GitHub repository: https://github.com/Ayushkr-work/filesure-company-search
