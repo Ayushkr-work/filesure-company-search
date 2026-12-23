@@ -24,6 +24,14 @@ to tell near-identical companies apart.
   incorporation date, status and paid-up capital, warns when other companies
   share the exact name, and opens a detail view with copy-CIN and
   shareable-link actions.
+- **Compare up to 3 companies side by side.** Tick “Compare” on result
+  cards; the comparison table highlights exactly the rows where the
+  companies differ (CIN, state, date, capital…), so the right twin can be
+  identified at a glance. Companies can be removed or the selection cleared.
+- **Live search suggestions.** As you type, the top fuzzy matches appear in
+  a dropdown (name, state, status, CIN tail) with full keyboard navigation
+  (arrow keys + Enter, Escape to close). Near-twins stay as separate
+  suggestions, and choosing one opens that exact company.
 - **Filters and sorting** by state (10) and status (Active, Amalgamated,
   Under Liquidation, Strike Off), with counts; sort by relevance, name,
   incorporation date or paid-up capital.
@@ -89,7 +97,7 @@ python3 scripts/build-data.py
 Run the search tests:
 
 ```bash
-node --test tests/search.test.mjs
+node --test tests/search.test.mjs tests/compare.test.mjs
 ```
 
 ## Project structure
@@ -99,6 +107,7 @@ index.html            Page structure
 styles.css            Design system (navy/teal, cards, responsive layout)
 app.js                UI: rendering, filters, detail dialog, URL state
 search.js             Search engine: normalisation, scoring, suggestions
+compare.js            Near-twin comparison: which fields differ
 companies.csv         Dataset as provided
 data/companies.json   Dataset converted for the browser
 scripts/build-data.py CSV → JSON converter

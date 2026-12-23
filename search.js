@@ -366,6 +366,19 @@ export function searchCompanies(companies, rawQuery = "", options = {}) {
 }
 
 /**
+ * Top matches for the live suggestion dropdown while typing.
+ * Uses exactly the same scoring as full search, so a suggestion can never
+ * promise a company the results page would not show. Near-twins are kept
+ * as separate suggestions (same name, different state/CIN) because picking
+ * the right twin is the whole point.
+ */
+export function getSearchSuggestions(companies, rawQuery = "", options = {}, limit = 6) {
+  const query = normalizeText(rawQuery);
+  if (query.replace(/ /g, "").length < 2) return [];
+  return searchCompanies(companies, rawQuery, options).slice(0, limit);
+}
+
+/**
  * "Did you mean" help for the empty state: a corrected spelling of the
  * query (built from words that actually exist in the dataset) plus the
  * closest company names.

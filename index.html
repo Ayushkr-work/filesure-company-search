@@ -9,7 +9,7 @@
       content="Search Indian companies by name, former name or CIN — even with spelling mistakes. Filter by state and status."
     />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b3b5e'/%3E%3Cpath d='M10 23V9h12v3.4h-8.2v2.7h7v3.4h-7V23z' fill='%23fff'/%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="styles.css?v=4" />
+    <link rel="stylesheet" href="styles.css?v=5" />
   </head>
   <body>
     <header class="site-header">
@@ -36,6 +36,7 @@
             show the details you need to tell similar companies apart.
           </p>
 
+          <div class="search-wrap">
           <form class="search-box" id="search-form" role="search">
             <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2" />
@@ -52,12 +53,18 @@
               autocapitalize="off"
               spellcheck="false"
               enterkeyhint="search"
+              role="combobox"
+              aria-expanded="false"
+              aria-controls="suggestions"
+              aria-autocomplete="list"
             />
             <button class="clear-button" id="clear-search" type="button" aria-label="Clear search" hidden>
               ×
             </button>
             <kbd class="search-shortcut" aria-hidden="true">/</kbd>
           </form>
+          <div class="suggestions" id="suggestions" role="listbox" aria-label="Company suggestions" hidden></div>
+          </div>
 
           <div class="example-row" aria-label="Example searches">
             <span>Try:</span>
@@ -152,8 +159,18 @@
       <div id="dialog-content"></div>
     </dialog>
 
+    <div class="compare-bar" id="compare-bar" hidden>
+      <span class="compare-bar-text" id="compare-bar-text"></span>
+      <button type="button" class="compare-bar-button" id="open-compare">Compare</button>
+      <button type="button" class="compare-bar-clear" id="clear-compare">Clear</button>
+    </div>
+
+    <dialog class="company-dialog compare-dialog" id="compare-dialog" aria-labelledby="compare-title">
+      <div id="compare-content"></div>
+    </dialog>
+
     <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-    <script type="module" src="app.js?v=3"></script>
+    <script type="module" src="app.js?v=5"></script>
   </body>
 </html>

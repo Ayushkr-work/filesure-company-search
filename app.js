@@ -5,7 +5,14 @@
  * data, renders results, and wires up filters, the detail dialog and the
  * URL (so a search can be shared as a link, e.g. ?q=Everline+Foods).
  */
-import { prepareCompany, searchCompanies, getSuggestions, normalizeText } from "./search.js";
+import {
+  prepareCompany,
+  searchCompanies,
+  getSuggestions,
+  getSearchSuggestions,
+  normalizeText,
+} from "./search.js?v=5";
+import { buildComparison, MAX_COMPARE } from "./compare.js?v=5";
 
 const PAGE_SIZE = 20;
 const STATUS_ORDER = ["Active", "Amalgamated", "Under Liquidation", "Strike Off"];
@@ -43,6 +50,13 @@ const els = {
   loadMore: document.querySelector("#load-more"),
   dialog: document.querySelector("#company-dialog"),
   dialogContent: document.querySelector("#dialog-content"),
+  suggestions: document.querySelector("#suggestions"),
+  compareBar: document.querySelector("#compare-bar"),
+  compareBarText: document.querySelector("#compare-bar-text"),
+  openCompare: document.querySelector("#open-compare"),
+  clearCompare: document.querySelector("#clear-compare"),
+  compareDialog: document.querySelector("#compare-dialog"),
+  compareContent: document.querySelector("#compare-content"),
   toast: document.querySelector("#toast"),
 };
 
@@ -51,6 +65,9 @@ let nameCounts = new Map();
 let currentResults = [];
 let visibleCount = PAGE_SIZE;
 let toastTimer;
+let selectedCins = []; // companies ticked for near-twin comparison, in tick order
+let suggestionResults = [];
+let activeSuggestion = -1;
 
 /* ---------------- Formatting helpers ---------------- */
 
@@ -133,8 +150,9 @@ function companyCard(result, query) {
       )}</strong></p>`
     : "";
 
+  const selected = selectedCins.includes(company.company_number);
   return `
-    <article class="company-card" data-cin="${escapeHtml(company.company_number)}">
+    <article class="company-card${selected ? " company-card-selected" : ""}" data-cin="${escapeHtml(company.company_number)}">
       <div class="card-top">
         <div>
           <h3 class="company-name">${highlightWords(
@@ -165,9 +183,17 @@ function companyCard(result, query) {
             ? `${twins} companies share this exact name — compare CIN, state and date.`
             : "Unique name in this dataset."
         }</span>
-        <button type="button" class="text-button view-details" data-view="${escapeHtml(
-          company.company_number,
-        )}">View details →</button>
+        <span class="card-actions">
+          <label class="compare-toggle">
+            <input type="checkbox" data-compare="${escapeHtml(company.company_number)}"
+              ${selected ? "checked" : ""}
+              aria-label="Select ${escapeHtml(company.name)} (${escapeHtml(company.state)}) for comparison" />
+            Compare
+          </label>
+          <button type="button" class="text-button view-details" data-view="${escapeHtml(
+            company.company_number,
+          )}">View details →</button>
+        </span>
       </div>
     </article>`;
 }
@@ -357,6 +383,168 @@ async function copyText(text, message) {
   }
 }
 
+/* ---------------- Compare near-twins ---------------- */
+
+function selectedCompanies() {
+  return selectedCins
+    .map((cin) => companies.find((company) => company.company_number === cin))
+    .filter(Boolean);
+}
+
+function renderCompareBar() {
+  const count = selectedCins.length;
+  els.compareBar.hidden = count === 0;
+  els.compareBar.style.display = count === 0 ? "none" : "";
+  els.compareBarText.textContent =
+    count === 1
+      ? "1 company selected — pick at least one more"
+      : `${count} companies selected`;
+  els.openCompare.disabled = count < 2;
+}
+
+function toggleCompare(cin, checked) {
+  if (checked) {
+    if (selectedCins.length >= MAX_COMPARE) {
+      showToast(`You can compare up to ${MAX_COMPARE} companies. Remove one first.`);
+      render({ resetPage: false }); // untick the box the user just ticked
+      return;
+    }
+    if (!selectedCins.includes(cin)) selectedCins.push(cin);
+  } else {
+    selectedCins = selectedCins.filter((item) => item !== cin);
+  }
+  renderCompareBar();
+  render({ resetPage: false }); // refresh selected-card highlighting
+}
+
+function formatCompareValue(key, value) {
+  if (value === "" || value === null || value === undefined) return "—";
+  if (key === "paid_up_capital_inr") {
+    return `${formatCapitalShort(value)} (${formatCapitalExact(value)})`;
+  }
+  if (key === "incorporated") return `${formatDate(value)} · ${companyAge(value)}`;
+  if (key === "status") return statusPill(value);
+  if (key === "company_number") return `<span class="cin-value">${escapeHtml(value)}</span>`;
+  return escapeHtml(value);
+}
+
+function openCompare() {
+  const selected = selectedCompanies();
+  if (selected.length < 2) return;
+  const rows = buildComparison(selected);
+
+  const headerCells = selected
+    .map(
+      (company) => `<div class="compare-cell compare-head">
+          <div class="compare-head-name">${escapeHtml(company.name)}</div>
+          <div class="suggestion-meta">${escapeHtml(company.state)} · ${escapeHtml(company.company_number.slice(-6))}</div>
+          <button type="button" class="compare-remove" data-remove-compare="${escapeHtml(company.company_number)}">Remove</button>
+        </div>`,
+    )
+    .join("");
+
+  const bodyCells = rows
+    .map(
+      (row) =>
+        `<div class="compare-cell compare-label${row.differs ? " compare-label-diff" : ""}">${row.label}${row.differs ? " ●" : ""}</div>` +
+        row.values
+          .map(
+            (value) =>
+              `<div class="compare-cell${row.differs ? " compare-diff" : ""}">${formatCompareValue(row.key, value)}</div>`,
+          )
+          .join(""),
+    )
+    .join("");
+
+  els.compareContent.innerHTML = `
+    <div class="dialog-body">
+      <div class="dialog-top">
+        <h2 id="compare-title">Compare companies</h2>
+        <button type="button" class="dialog-close" data-action="close-compare" aria-label="Close comparison">×</button>
+      </div>
+      <p class="compare-note">Rows marked ● and highlighted are where these companies differ —
+      check those before filing or advising.</p>
+      <div class="compare-grid" style="--cols:${selected.length}">
+        <div class="compare-cell compare-label compare-head"></div>
+        ${headerCells}
+        ${bodyCells}
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="secondary-button" data-action="clear-compare">Clear selection</button>
+      </div>
+    </div>`;
+
+  if (!els.compareDialog.open) els.compareDialog.showModal();
+}
+
+/* ---------------- Live search suggestions ---------------- */
+
+function hideSuggestions() {
+  suggestionResults = [];
+  activeSuggestion = -1;
+  els.suggestions.hidden = true;
+  els.suggestions.style.display = "none";
+  els.input.setAttribute("aria-expanded", "false");
+  els.input.removeAttribute("aria-activedescendant");
+}
+
+function renderSuggestions() {
+  const query = els.input.value.trim();
+  suggestionResults =
+    document.activeElement === els.input
+      ? getSearchSuggestions(companies, query, {
+          state: els.state.value,
+          status: els.status.value,
+        })
+      : [];
+  activeSuggestion = -1;
+
+  if (!suggestionResults.length) {
+    hideSuggestions();
+    return;
+  }
+
+  els.suggestions.innerHTML = suggestionResults
+    .map((result, index) => {
+      const company = result.company;
+      return `<button type="button" class="suggestion" role="option" id="suggestion-${index}"
+          aria-selected="false" data-suggestion="${escapeHtml(company.company_number)}">
+          <span>
+            <span class="suggestion-name">${escapeHtml(company.name)}</span>
+            <span class="suggestion-meta">${escapeHtml(company.state)} · CIN …${escapeHtml(company.company_number.slice(-6))}${
+              result.matchedField === "old_name" ? ` · formerly ${escapeHtml(company.old_name)}` : ""
+            }</span>
+          </span>
+          ${statusPill(company.status)}
+        </button>`;
+    })
+    .join("");
+  els.suggestions.hidden = false;
+  els.suggestions.style.display = "";
+  els.input.setAttribute("aria-expanded", "true");
+}
+
+function setActiveSuggestion(index) {
+  activeSuggestion = index;
+  els.suggestions.querySelectorAll(".suggestion").forEach((item, itemIndex) => {
+    item.classList.toggle("suggestion-active", itemIndex === index);
+    item.setAttribute("aria-selected", String(itemIndex === index));
+  });
+  if (index >= 0) els.input.setAttribute("aria-activedescendant", `suggestion-${index}`);
+  else els.input.removeAttribute("aria-activedescendant");
+}
+
+function chooseSuggestion(cin) {
+  const company = companies.find((item) => item.company_number === cin);
+  if (!company) return;
+  hideSuggestions();
+  // Show the name search (so the twins stay in context) and open the exact
+  // company the user picked — the CIN guarantees it is the right twin.
+  els.input.value = company.name;
+  render();
+  openCompany(cin);
+}
+
 /* ---------------- Setup ---------------- */
 
 function populateFilters() {
@@ -402,6 +590,7 @@ function applyUrlParams() {
 }
 
 function setQuery(query) {
+  hideSuggestions();
   els.input.value = query;
   if (els.dialog.open) els.dialog.close();
   render();
@@ -418,20 +607,65 @@ function clearFilters() {
 
 let debounce;
 els.input.addEventListener("input", () => {
+  renderSuggestions();
   clearTimeout(debounce);
   debounce = setTimeout(() => render(), 100);
 });
 
+els.input.addEventListener("keydown", (event) => {
+  if (els.suggestions.hidden) return;
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    const count = suggestionResults.length;
+    const next =
+      event.key === "ArrowDown"
+        ? (activeSuggestion + 1) % count
+        : (activeSuggestion - 1 + count) % count;
+    setActiveSuggestion(next);
+  } else if (event.key === "Enter" && activeSuggestion >= 0) {
+    event.preventDefault();
+    chooseSuggestion(suggestionResults[activeSuggestion].company.company_number);
+  } else if (event.key === "Escape") {
+    event.stopPropagation();
+    hideSuggestions();
+  }
+});
+
+els.input.addEventListener("blur", () => {
+  setTimeout(hideSuggestions, 150);
+});
+
+els.suggestions.addEventListener("mousedown", (event) => {
+  const item = event.target.closest("[data-suggestion]");
+  if (!item) return;
+  event.preventDefault(); // keep focus handling simple; choose immediately
+  chooseSuggestion(item.dataset.suggestion);
+});
+
 els.form.addEventListener("submit", (event) => {
   event.preventDefault();
+  hideSuggestions();
   render();
   document.querySelector(".results-section").scrollIntoView({ behavior: "smooth", block: "start" });
 });
 
 els.clearSearch.addEventListener("click", () => {
   els.input.value = "";
+  hideSuggestions();
   render();
   els.input.focus();
+});
+
+els.openCompare.addEventListener("click", openCompare);
+els.clearCompare.addEventListener("click", () => {
+  selectedCins = [];
+  renderCompareBar();
+  render({ resetPage: false });
+});
+
+document.addEventListener("change", (event) => {
+  const checkbox = event.target.closest("[data-compare]");
+  if (checkbox) toggleCompare(checkbox.dataset.compare, checkbox.checked);
 });
 
 for (const control of [els.state, els.status, els.sort]) {
@@ -444,6 +678,19 @@ els.loadMore.addEventListener("click", () => {
 });
 
 document.addEventListener("click", (event) => {
+  // Ticking "Compare" must not also open the company detail view.
+  if (event.target.closest(".compare-toggle")) return;
+
+  const removeCompare = event.target.closest("[data-remove-compare]");
+  if (removeCompare) {
+    selectedCins = selectedCins.filter((cin) => cin !== removeCompare.dataset.removeCompare);
+    renderCompareBar();
+    render({ resetPage: false });
+    if (selectedCins.length >= 2) openCompare();
+    else els.compareDialog.close();
+    return;
+  }
+
   const queryButton = event.target.closest("[data-query]");
   if (queryButton) {
     setQuery(queryButton.dataset.query);
@@ -463,6 +710,13 @@ document.addEventListener("click", (event) => {
     if (action === "clear-filters") clearFilters();
     if (action === "clear-search") { els.input.value = ""; render(); els.input.focus(); }
     if (action === "close-dialog") els.dialog.close();
+    if (action === "close-compare") els.compareDialog.close();
+    if (action === "clear-compare") {
+      selectedCins = [];
+      renderCompareBar();
+      render({ resetPage: false });
+      els.compareDialog.close();
+    }
     if (action === "copy-cin") copyText(cin, "CIN copied.");
     if (action === "copy-link") {
       copyText(`${location.origin}${location.pathname}?q=${encodeURIComponent(cin)}`, "Link copied.");
@@ -476,6 +730,10 @@ document.addEventListener("click", (event) => {
 
 els.dialog.addEventListener("click", (event) => {
   if (event.target === els.dialog) els.dialog.close(); // backdrop click
+});
+
+els.compareDialog.addEventListener("click", (event) => {
+  if (event.target === els.compareDialog) els.compareDialog.close();
 });
 
 document.addEventListener("keydown", (event) => {
