@@ -6,7 +6,7 @@ former name or CIN — tolerant of spelling mistakes — and presents results
 the way a chartered accountant or lawyer would need them: with enough detail
 to tell near-identical companies apart.
 
-**Live demo:** _link added after deployment_
+**Live demo:** https://ayushkr-work.github.io/filesure-company-search/
 
 ## What it does
 
