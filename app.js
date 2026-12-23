@@ -277,6 +277,9 @@ function render({ resetPage = true } = {}) {
     .map((result) => companyCard(result, query))
     .join("");
   els.loadMore.hidden = showing >= total;
+  // Inline display as a belt-and-braces guard: a stale cached stylesheet
+  // must never resurrect this button when every result is already shown.
+  els.loadMore.style.display = showing >= total ? "none" : "";
   if (!els.loadMore.hidden) {
     els.loadMore.textContent = `Show more companies (${(total - showing).toLocaleString("en-IN")} remaining)`;
   }
