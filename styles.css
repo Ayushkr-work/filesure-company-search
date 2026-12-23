@@ -615,11 +615,13 @@ button { cursor: pointer; }
   .filters {
     position: static;
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0 14px;
+    grid-template-columns: 86px minmax(0, 1fr);
+    gap: 10px 14px;
+    align-items: center;
   }
   .filters-head, .filter-help { grid-column: 1 / -1; }
-  .filters select:last-of-type { grid-column: 1 / -1; }
+  .filter-label { margin: 0; }
+  .example-chip, .active-chip { max-width: 100%; }
 
   .card-details { grid-template-columns: 1fr 1fr; }
   .card-details div:first-child { grid-column: 1 / -1; }
