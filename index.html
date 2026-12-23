@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Company Search — FileSure</title>
+    <meta
+      name="description"
+      content="Search Indian companies by name, former name or CIN — even with spelling mistakes. Filter by state and status."
+    />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b3b5e'/%3E%3Cpath d='M10 23V9h12v3.4h-8.2v2.7h7v3.4h-7V23z' fill='%23fff'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="./" aria-label="FileSure company search home">
+          <span class="brand-mark" aria-hidden="true">F</span>
+          <span class="brand-name">FileSure</span>
+        </a>
+        <nav class="header-nav" aria-label="Primary">
+          <span class="nav-link nav-link-active" aria-current="page">Company Search</span>
+          <span class="nav-note">MCA company records</span>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="container">
+          <p class="eyebrow">Company Search</p>
+          <h1>Find the right company,<br />even if the name is misspelt.</h1>
+          <p class="hero-sub">
+            Search by company name, former name or CIN. We handle spelling
+            mistakes, abbreviations like “Pvt Ltd”, and partial CINs — then
+            show the details you need to tell similar companies apart.
+          </p>
+
+          <form class="search-box" id="search-form" role="search">
+            <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2" />
+              <path d="m20 20-3.8-3.8" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            </svg>
+            <label class="visually-hidden" for="search-input">
+              Search by company name, former name or CIN
+            </label>
+            <input
+              id="search-input"
+              type="search"
+              placeholder="Try a company name, former name or CIN…"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              enterkeyhint="search"
+            />
+            <button class="clear-button" id="clear-search" type="button" aria-label="Clear search" hidden>
+              ×
+            </button>
+            <kbd class="search-shortcut" aria-hidden="true">/</kbd>
+          </form>
+
+          <div class="example-row" aria-label="Example searches">
+            <span>Try:</span>
+            <button type="button" class="example-chip" data-query="Manthn Logistcs">
+              “Manthn Logistcs” <small>misspelt</small>
+            </button>
+            <button type="button" class="example-chip" data-query="Everline Foods">
+              “Everline Foods” <small>former name</small>
+            </button>
+            <button type="button" class="example-chip" data-query="U16488TG1997">
+              “U16488TG1997” <small>partial CIN</small>
+            </button>
+          </div>
+
+          <dl class="stats" id="stats" aria-label="Dataset summary">
+            <div><dt>Companies</dt><dd data-stat="companies">—</dd></div>
+            <div><dt>States</dt><dd data-stat="states">—</dd></div>
+            <div><dt>Former names indexed</dt><dd data-stat="old-names">—</dd></div>
+            <div><dt>Active companies</dt><dd data-stat="active">—</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="container results-section" aria-label="Search results">
+        <div class="layout">
+          <aside class="filters" aria-label="Filters">
+            <div class="filters-head">
+              <h2>Filters</h2>
+              <button type="button" class="text-button" id="clear-filters" hidden>Clear all</button>
+            </div>
+
+            <label class="filter-label" for="state-filter">State</label>
+            <select id="state-filter">
+              <option value="">All states</option>
+            </select>
+
+            <label class="filter-label" for="status-filter">Status</label>
+            <select id="status-filter">
+              <option value="">All statuses</option>
+            </select>
+
+            <label class="filter-label" for="sort-select">Sort by</label>
+            <select id="sort-select">
+              <option value="relevance">Best match</option>
+              <option value="name">Name (A–Z)</option>
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="capital">Paid-up capital (high to low)</option>
+            </select>
+
+            <p class="filter-help">
+              Tip: when two companies share a name, compare the CIN, state,
+              incorporation date and paid-up capital on each card.
+            </p>
+          </aside>
+
+          <div class="results-column">
+            <div class="results-head">
+              <h2 id="results-title">Browse companies</h2>
+              <p id="results-count" role="status" aria-live="polite">Loading companies…</p>
+            </div>
+            <div class="active-filters" id="active-filters" hidden></div>
+
+            <div id="results" class="results"></div>
+
+            <div id="empty-state" class="empty-state" hidden></div>
+            <div id="error-state" class="empty-state" hidden></div>
+
+            <button type="button" class="load-more" id="load-more" hidden>
+              Show more companies
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p>
+          <strong>FileSure Company Search</strong> — built as a take-home
+          project over a 600-company dataset.
+        </p>
+        <p class="footer-note">
+          Company data is shown as provided in the project dataset. Always
+          verify critical details against the official MCA record before
+          acting on them.
+        </p>
+      </div>
+    </footer>
+
+    <dialog class="company-dialog" id="company-dialog" aria-labelledby="dialog-title">
+      <div id="dialog-content"></div>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
